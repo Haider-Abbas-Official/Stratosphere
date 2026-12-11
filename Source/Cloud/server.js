@@ -48,6 +48,7 @@ app.post("/pocket", (req, res) => {
 
 // Load HTML (POCKET)
 app.get("/pocket", (req, res) => {
+    res.type("text/plain");
     fs.readFile(pocketFilePath, "utf8", (err, data) => {
         if (err) {
             if (err.code === 'ENOENT') return res.send(''); 
@@ -58,8 +59,10 @@ app.get("/pocket", (req, res) => {
 });
 
 app.use((err, req, res, next) => {
+    if (res.headersSent) return next(err);
+    if (err.type === "entity.too.large") return res.status(413).json({ error: "Request is too large" });
     console.error("Unhandled route error:", err);
-    if (!res.headersSent) res.status(500).json({ error: "Internal server error" });
+    res.status(500).json({ error: "Internal server error" });
 });
 
 // Dynamic Port Binding Loop Engine

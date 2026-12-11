@@ -7,7 +7,6 @@
     <link rel="icon" type="image/svg+xml" href="logo.svg">
     <script>
         (() => {
-            const systemTheme = matchMedia("(prefers-color-scheme: dark)");
             const storageKey = "stratosphere:theme";
             let theme;
             try { theme = localStorage.getItem(storageKey); } catch {}
@@ -20,10 +19,7 @@
                 }
             }
 
-            applyTheme(theme || (systemTheme.matches ? "dark" : "light"));
-            systemTheme.addEventListener("change", ({ matches }) => {
-                if (!theme) applyTheme(matches ? "dark" : "light");
-            });
+            applyTheme(theme || "light");
             document.addEventListener("DOMContentLoaded", () => {
                 const appearance = document.getElementById("appearance");
                 applyTheme(document.documentElement.dataset.theme);
@@ -149,9 +145,14 @@
                 </div>
             </header>
             <section class="standard-card editor-card" aria-labelledby="pocketTitle">
-                <div id="editor" role="textbox" aria-multiline="true" aria-labelledby="pocketTitle" contenteditable="true" data-placeholder="Paste formatted text or images"></div>
+                <div id="editor" role="textbox" aria-multiline="true" aria-labelledby="pocketTitle" contenteditable="false" data-placeholder="Paste formatted text or images"></div>
                 <div class="editor-actions">
-                    <button class="action-save-btn" id="saveBtn2">Save Pocket</button>
+                    <button class="action-save-btn" id="saveBtn2" type="button" disabled>Save Pocket</button>
+                    <label class="action-save-btn pocket-attach">
+                        <input id="pocketImages" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif,image/bmp" multiple aria-label="Add images to Pocket" disabled>
+                        Add image
+                    </label>
+                    <button class="action-save-btn" id="pastePocketImage" type="button" hidden>Paste image</button>
                     <div id="pocketSaved" class="status-msg" role="status"></div>
                 </div>
             </section>
@@ -176,25 +177,6 @@
             }
         });
 
-        // Clipboard Rich Image Sniffer Strategy
-        const editor = document.getElementById("editor");
-        editor.addEventListener("copy", (e) => {
-            const sel = window.getSelection();
-            if (!sel.rangeCount) return;
-            const range = sel.getRangeAt(0);
-            const fragment = range.cloneContents();
-            const img = fragment.querySelector("img");
-            if (img) {
-                e.preventDefault();
-                fetch(img.src)
-                .then(r => r.blob())
-                .then(blob => {
-                    const item = new ClipboardItem({ [blob.type]: blob });
-                    navigator.clipboard.write([item]);
-                });
-            }
-        });
-
         // Notification Message Status Engine
         function displayStatus(elementId, text, isSuccess) {
             const msgElement = document.getElementById(elementId);
@@ -206,29 +188,6 @@
                 msgElement.classList.remove("show");
             }, 2500);
         }
-
-        // --- POCKET REPOSITORY MANAGEMENT ---
-        document.getElementById("saveBtn2").addEventListener("click", () => {
-            // FIX: Clean the raw innerHTML to prevent string escape crashes during line breaks/enters
-            const dirtyHtml = editor.innerHTML;
-            
-            fetch("/pocket", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ html: dirtyHtml })
-            })
-            .then(res => {
-                if (!res.ok) throw new Error();
-                displayStatus("pocketSaved", "Saved Successfully !!!", true);
-            })
-            .catch(err => {
-                displayStatus("pocketSaved", "Failed to save pocket data.", false);
-            });
-        });
-
-        fetch("/pocket")
-            .then(r => r.text())
-            .then(data => { editor.innerHTML = data; });
 
         // --- TEXT RUNTIME DATA PIPELINE ---
         fetch("/text")
@@ -256,5 +215,6 @@
 
     </script>
     <script src="transfers-ui.js" defer></script>
+    <script src="pocket-ui.js" defer></script>
 </body>
 </html>

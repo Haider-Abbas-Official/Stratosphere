@@ -89,6 +89,7 @@ function renderLibrary() {
             const download = document.createElement("a");
             download.className = "download-action";
             download.href = `/download/${encodeURIComponent(file.name)}`;
+            download.download = file.name;
             download.textContent = "Download";
             download.setAttribute("aria-label", "Download " + file.name);
             row.append(name, date, size, download);

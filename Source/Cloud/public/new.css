@@ -379,7 +379,12 @@ h2 { margin: 0; font-size: 1.24rem; font-weight: 670; letter-spacing: -.025em; }
 #fileContent, #editor { min-height: 250px; resize: vertical; overflow: auto; }
 #editor:empty::before { content: attr(data-placeholder); color: var(--muted); pointer-events: none; }
 #editor img { max-width: 100%; height: auto; }
-.editor-actions { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+.editor-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 12px; }
+.editor-actions [hidden] { display: none; }
+.editor-actions button:disabled, .pocket-attach:has(input:disabled) { opacity: .55; cursor: default; }
+.pocket-attach { position: relative; }
+.pocket-attach input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.pocket-attach:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
 .status-msg { opacity: 0; color: var(--green); font-size: .83rem; }
 .status-msg.show { opacity: 1; }
 .status-msg.status-error { color: var(--error); }

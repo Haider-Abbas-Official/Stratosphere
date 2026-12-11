@@ -39,6 +39,6 @@ CONFIG(debug, debug|release) {
 }
 cloudServer.files = $$PWD/Cloud/server.js $$PWD/Cloud/transfers.js $$PWD/Cloud/package.json $$PWD/Cloud/package-lock.json
 cloudServer.path = $$OUT_PWD/$$cloudOutput/Cloud
-cloudWeb.files = $$PWD/Cloud/public/index.html $$PWD/Cloud/public/new.css $$PWD/Cloud/public/transfers-ui.js $$PWD/Cloud/public/logo.svg $$PWD/Cloud/public/stratosphere-sky.jpg
+cloudWeb.files = $$PWD/Cloud/public/index.html $$PWD/Cloud/public/new.css $$PWD/Cloud/public/transfers-ui.js $$PWD/Cloud/public/pocket-ui.js $$PWD/Cloud/public/logo.svg $$PWD/Cloud/public/stratosphere-sky.jpg
 cloudWeb.path = $$OUT_PWD/$$cloudOutput/Cloud/public
 COPIES += cloudServer cloudWeb
