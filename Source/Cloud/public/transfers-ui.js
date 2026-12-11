@@ -37,6 +37,16 @@ function formatSize(bytes) {
     return `${new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(size)} ${units[unit]}`;
 }
 
+function formatDuration(seconds) {
+    const rounded = Math.max(1, Math.ceil(seconds));
+    const hours = Math.floor(rounded / 3600);
+    const minutes = Math.floor(rounded % 3600 / 60);
+    if (hours) return minutes ? `${hours} hr ${minutes} min` : `${hours} hr`;
+    const remainder = rounded % 60;
+    if (minutes) return remainder ? `${minutes} min ${remainder} sec` : `${minutes} min`;
+    return `${remainder} sec`;
+}
+
 function groupLabel(file) {
     if (group.value === "none") return "All files";
     if (group.value === "size") {
@@ -192,11 +202,31 @@ async function createOrResume(files) {
     return { id, files: files.map(() => ({ offset: 0, complete: false })) };
 }
 
-async function sendChunk(url, offset, blob) {
+function putChunk(url, offset, blob, onProgress) {
+    return new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open("PUT", url);
+        xhr.responseType = "json";
+        xhr.setRequestHeader("Upload-Offset", String(offset));
+        xhr.upload.addEventListener("progress", event => onProgress(Math.min(event.loaded, blob.size)));
+        xhr.addEventListener("load", () => {
+            if (xhr.status >= 200 && xhr.status < 300) return resolve(xhr.response || {});
+            reject(Object.assign(new Error(xhr.response?.error || `Request failed (${xhr.status}).`), { status: xhr.status }));
+        });
+        const disconnected = () => reject(new Error("The upload connection was interrupted."));
+        xhr.addEventListener("error", disconnected);
+        xhr.addEventListener("abort", disconnected);
+        xhr.addEventListener("timeout", disconnected);
+        xhr.send(blob);
+    });
+}
+
+async function sendChunk(url, offset, blob, onProgress) {
     for (let attempt = 0; ; attempt++) {
         try {
-            return await request(url, { method: "PUT", headers: { "Upload-Offset": String(offset) }, body: blob });
+            return await putChunk(url, offset, blob, onProgress);
         } catch (error) {
+            onProgress(0);
             if (attempt >= 3 || (error.status && error.status !== 409 && error.status < 500) || error.status === 507) throw error;
             await new Promise(resolve => setTimeout(resolve, 250 * 2 ** attempt));
         }
@@ -223,10 +253,20 @@ async function uploadSelection() {
         let finished = complete.filter(Boolean).length;
         const started = performance.now();
         const initialBytes = transferred;
-        const report = () => {
-            const rate = (transferred - initialBytes) / Math.max(.5, (performance.now() - started) / 1000);
-            progress.value = Math.min(99, total ? 100 * transferred / total : 100 * finished / files.length);
-            setStatus(`${finished}/${files.length} files · ${formatSize(transferred)} of ${formatSize(total)}${rate ? " · " + formatSize(rate) + "/s" : ""}`);
+        const inFlight = new Map();
+        let lastReport = -Infinity;
+        const report = (force = false) => {
+            const now = performance.now();
+            if (!force && now - lastReport < 500) return;
+            lastReport = now;
+            const sent = transferred + [...inFlight.values()].reduce((sum, bytes) => sum + bytes, 0);
+            const elapsed = Math.max(.5, (now - started) / 1000);
+            const rate = (sent - initialBytes) / elapsed;
+            const remaining = total - sent;
+            const eta = remaining <= 0 ? "Finishing upload…" :
+                rate > 0 ? `About ${formatDuration(remaining / rate)} left` : "Estimating time left…";
+            progress.value = Math.min(99, total ? 100 * sent / total : 100 * finished / files.length);
+            setStatus(`${finished}/${files.length} files · ${formatSize(sent)} of ${formatSize(total)}${rate > 0 ? " · " + formatSize(rate) + "/s" : ""} · ${eta}`);
         };
         let next = 0, failure;
         const worker = async () => {
@@ -239,8 +279,14 @@ async function uploadSelection() {
                 try {
                     while (!failure && offset < file.size) {
                         const chunk = file.slice(offset, offset + policy.chunkBytes);
-                        const result = await sendChunk(url, offset, chunk);
-                        if (result.offset <= offset || result.offset > file.size) throw new Error("The server returned an invalid upload offset.");
+                        const result = await sendChunk(url, offset, chunk, loaded => {
+                            inFlight.set(index, loaded);
+                            report();
+                        });
+                        inFlight.delete(index);
+                        if (!Number.isSafeInteger(result.offset) || result.offset <= offset || result.offset > file.size) {
+                            throw new Error("The server returned an invalid upload offset.");
+                        }
                         transferred += result.offset - offset;
                         offset = result.offset;
                         report();
@@ -248,13 +294,18 @@ async function uploadSelection() {
                     if (!failure) {
                         await request(url + "/complete", { method: "POST" });
                         finished++;
-                        report();
+                        report(true);
                     }
                 } catch (error) { failure ??= error; }
             }
         };
-        report();
-        await Promise.all(Array.from({ length: Math.min(3, files.length) }, worker));
+        report(true);
+        const updates = setInterval(report, 1000);
+        try {
+            await Promise.all(Array.from({ length: Math.min(3, files.length) }, worker));
+        } finally {
+            clearInterval(updates);
+        }
         if (failure) throw failure;
         saveResume(null);
         picker.value = "";
