@@ -8,6 +8,7 @@
 #include <QDateTime>
 #include <QFileSystemModel>
 #include <QHeaderView>
+#include <QItemSelectionModel>
 #include <QNetworkInterface>
 #include <QHostAddress>
 #include <QProcess>
@@ -18,25 +19,14 @@
 #include <QDebug>
 #include <QFileInfo>
 #include <QSignalBlocker>
+#include <QStatusBar>
 using namespace std;
 
-QString main_folder;
-QString uploads;
-
-
-void MainWindow::TableViewSet(QString path)
+void MainWindow::TableViewSet()
 {
     folderModel = new QFileSystemModel(this);
-
-    folderModel->setRootPath(path);
-
-    ui->tableView->setModel(folderModel);
-    ui->tableView->setRootIndex(folderModel->index(path));
-    ui->tableView->hideColumn(2);
-    ui->tableView->setColumnWidth(0, 475); // Name
-    ui->tableView->setColumnWidth(1, 100); // Size
-    ui->tableView->setColumnWidth(3, 150); // Modified
-    ui->tableView->horizontalHeader()->setSectionResizeMode(QHeaderView::Fixed);
+    folderModel->setFilter(folderModel->filter() | QDir::NoSymLinks);
+    folderModel->setReadOnly(false);
 
     ui->tableView->setAcceptDrops(true);
     ui->tableView->setDragDropMode(QAbstractItemView::DragDrop);
@@ -45,19 +35,14 @@ void MainWindow::TableViewSet(QString path)
     ui->tableView->setDragEnabled(true);
 
 
-    connect(ui->tableView,
-            &QTableView::doubleClicked,
-            this,
-            [=](const QModelIndex &index)
-            {
-                QString path = folderModel->filePath(index);
-
-                QDesktopServices::openUrl(
-                    QUrl::fromLocalFile(path)
-                    );
-            });
-
-    folderModel->setReadOnly(false);
+    connect(ui->tableView, &QTableView::doubleClicked, this, [this](const QModelIndex &index) {
+        if (isSharedItem(index))
+            QDesktopServices::openUrl(QUrl::fromLocalFile(folderModel->filePath(index)));
+    });
+    connect(folderModel, &QFileSystemModel::rowsRemoved, this, [this] {
+        if (ui->tableView->model() && !ui->tableView->rootIndex().isValid())
+            prepareUploads();
+    }, Qt::QueuedConnection);
 
     //-----------Styling Table---------------
 
@@ -74,6 +59,62 @@ void MainWindow::TableViewSet(QString path)
 
     header->setFont(font);
 
+    prepareUploads();
+}
+
+bool MainWindow::prepareUploads()
+{
+    const QFileInfo currentFolder(uploads);
+    QModelIndex root;
+    if (!currentFolder.isSymLink() && !currentFolder.isJunction() && QDir().mkpath(uploads)) {
+        root = folderModel->setRootPath(uploads);
+    }
+
+    if (!root.isValid() || QDir::cleanPath(folderModel->filePath(root)) != QDir::cleanPath(uploads)) {
+        ui->tableView->setModel(nullptr);
+        ui->pushButton_25->setEnabled(false);
+        ui->pushButton_22->setEnabled(false);
+        statusBar()->show();
+        statusBar()->showMessage(tr("Could not open the shared files folder. Check that Cloud/uploads is a writable folder."));
+        return false;
+    }
+
+    if (ui->tableView->model() != folderModel || ui->tableView->rootIndex() != root) {
+        ui->tableView->setModel(folderModel);
+        ui->tableView->setRootIndex(root);
+        ui->tableView->hideColumn(2);
+        ui->tableView->setColumnWidth(0, 475);
+        ui->tableView->setColumnWidth(1, 100);
+        ui->tableView->setColumnWidth(3, 150);
+        ui->tableView->horizontalHeader()->setSectionResizeMode(QHeaderView::Fixed);
+        connect(ui->tableView->selectionModel(), &QItemSelectionModel::currentChanged,
+                this, &MainWindow::updateSharedSelection, Qt::UniqueConnection);
+    }
+
+    ui->pushButton_25->setEnabled(true);
+    updateSharedSelection();
+    if (auto *bar = findChild<QStatusBar *>()) {
+        bar->clearMessage();
+        bar->hide();
+    }
+    return true;
+}
+
+bool MainWindow::isSharedItem(const QModelIndex &index) const
+{
+    const QModelIndex root = ui->tableView->rootIndex();
+    if (!root.isValid() || index.model() != folderModel || index.parent() != root)
+        return false;
+
+    const QFileInfo folder(uploads);
+    const QFileInfo item = folderModel->fileInfo(index);
+    return folder.isDir() && !folder.isSymLink() && !folder.isJunction() &&
+           item.exists() && !item.isSymLink() && !item.isJunction();
+}
+
+void MainWindow::updateSharedSelection()
+{
+    ui->pushButton_22->setEnabled(isSharedItem(ui->tableView->currentIndex()));
 }
 
 
@@ -205,8 +246,7 @@ MainWindow::MainWindow(QWidget *parent)
 {
     ui->setupUi(this);
 
-    main_folder = QCoreApplication::applicationDirPath();
-    uploads = QDir(main_folder).filePath("Cloud/uploads");
+    uploads = QDir(QCoreApplication::applicationDirPath()).filePath("Cloud/uploads");
 
 
 
@@ -298,7 +338,7 @@ MainWindow::MainWindow(QWidget *parent)
 
     connect(serverReadinessTimer, &QTimer::timeout, this, &MainWindow::checkServerReadiness);
 
-    TableViewSet(uploads);
+    TableViewSet();
     TrayIconSet();
     loadData();
 
@@ -417,9 +457,8 @@ void MainWindow::on_pushButton_8_clicked()
 //------FOLDER--------
 void MainWindow::on_pushButton_25_clicked()
 {
-    QDesktopServices::openUrl(
-        QUrl::fromLocalFile(uploads)
-        );
+    if (prepareUploads())
+        QDesktopServices::openUrl(QUrl::fromLocalFile(uploads));
 }
 
 
@@ -428,7 +467,7 @@ void MainWindow::on_pushButton_22_clicked()
 {
     QModelIndex index = ui->tableView->currentIndex();
 
-    if(index.isValid())
+    if (isSharedItem(index))
         folderModel->remove(index);
 
 }
@@ -476,6 +515,10 @@ void MainWindow::on_pushButton_26_clicked(bool checked)
         }
         if (!QDir(path).exists()) {
             qDebug() << "Cannot start cloud server: Cloud working directory is missing:" << path;
+            setCloudInactive();
+            return;
+        }
+        if (!prepareUploads()) {
             setCloudInactive();
             return;
         }

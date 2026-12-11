@@ -21,7 +21,6 @@ public:
     MainWindow(QWidget *parent = nullptr);
     ~MainWindow();
 
-    void TableViewSet(QString path);
     void TrayIconSet();
     void saveDataRealtime();
     void loadData();
@@ -53,8 +52,14 @@ private slots:
 
 
 private:
+    void TableViewSet();
+    bool prepareUploads();
+    bool isSharedItem(const QModelIndex &index) const;
+    void updateSharedSelection();
+
     Ui::MainWindow *ui;
 
+    QString uploads;
     QFileSystemModel *folderModel;
     QSystemTrayIcon *trayIcon;
     QProcess *nodeProcess;
