@@ -1,27 +1,15 @@
 <RCC>
     <qresource prefix="/files">
-        <file>Parts/0.png</file>
-        <file>Parts/1.png</file>
         <file>Parts/browse.png</file>
         <file>Parts/delete.png</file>
         <file>Parts/folder.png</file>
-        <file>Parts/head.png</file>
-        <file>Parts/head2.png</file>
         <file>Parts/hide.png</file>
         <file>Parts/main.png</file>
         <file>Parts/main_c.png</file>
-        <file>Parts/main_h.png</file>
         <file>Parts/off.png</file>
         <file>Parts/on.png</file>
-        <file>Parts/opentext.png</file>
-        <file>Parts/save.png</file>
         <file>Parts/side.png</file>
-        <file>Parts/text.png</file>
         <file>Parts/text_c.png</file>
-        <file>Parts/text_h.png</file>
-        <file>Parts/textarea.png</file>
-        <file>Parts/table.svg</file>
-        <file>Parts/f.svg</file>
         <file>GUI/browse.png</file>
         <file>GUI/delete.png</file>
         <file>GUI/folder.png</file>

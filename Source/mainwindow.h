@@ -5,6 +5,7 @@
 #include <QFileSystemModel>
 #include <QSystemTrayIcon>
 #include <QProcess>
+#include <QTimer>
 
 QT_BEGIN_NAMESPACE
 namespace Ui {
@@ -26,6 +27,8 @@ public:
     void loadData();
     void loadHtml();
     void saveHtml();
+    void checkServerReadiness();
+    void setCloudInactive();
 
 private slots:
     void on_pushButton_7_clicked();
@@ -55,5 +58,8 @@ private:
     QFileSystemModel *folderModel;
     QSystemTrayIcon *trayIcon;
     QProcess *nodeProcess;
+    QTimer *serverReadinessTimer;
+    int readinessChecks;
+    bool shutdownRequested;
 };
 #endif // MAINWINDOW_H

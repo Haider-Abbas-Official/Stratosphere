@@ -6,14 +6,15 @@ Stratosphere turns a computer on your local network into a self-hosted file serv
 
 ## Quick start
 
-1. Download the Windows package from the [latest release](https://github.com/Haider-Abbas-Official/Stratosphere/releases/latest) and extract the archive.
+1. Download **Stratosphere-Windows-x64.zip** from the [latest release](https://github.com/Haider-Abbas-Official/Stratosphere/releases/latest) and extract the archive.
 2. Start Stratosphere on the computer that will host the files.
 3. On a second device connected to the same local network, open the host IP address and port in a browser.
 
 ## Features
 
 - **Self-hosted storage** · Manage files from a computer you control.
-- **Browser access** · Browse folders, organize files, and upload or download from another device.
+- **Browser access** · Search shared files, group by upload date or size, and switch between Light and Dark themes.
+- **Resumable uploads** · Share up to 50 GB across 1,000 files per batch and resume interrupted transfers.
 - **Desktop host** · Use the Qt application to run the service, with a Node.js backend for browser requests.
 
 ## Screenshots
@@ -22,9 +23,11 @@ Stratosphere turns a computer on your local network into a self-hosted file serv
 
 ![Stratosphere desktop dashboard](https://github.com/user-attachments/assets/f46f0469-0c77-4342-81a5-fcb6dffcf0e1)
 
-### Browser interface
+### Browser interface in Dark and Light modes
 
-![Stratosphere browser interface](https://github.com/user-attachments/assets/a5b06e9b-2258-4f0e-9cb9-133223ce1d77)
+![Stratosphere file browser in Dark mode](docs/screenshots/web-dark.jpg)
+
+![Stratosphere file browser in Light mode](docs/screenshots/web-light.jpg)
 
 ## Technology and source
 

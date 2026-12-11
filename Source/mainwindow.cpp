@@ -15,10 +15,13 @@
 #include <fstream>
 #include <QCloseEvent>
 #include <QTimer>
+#include <QDebug>
+#include <QFileInfo>
+#include <QSignalBlocker>
 using namespace std;
 
-QString main_folder = QCoreApplication::applicationDirPath();
-QString uploads = QDir(main_folder).filePath("Cloud/uploads");
+QString main_folder;
+QString uploads;
 
 
 void MainWindow::TableViewSet(QString path)
@@ -202,6 +205,11 @@ MainWindow::MainWindow(QWidget *parent)
 {
     ui->setupUi(this);
 
+    main_folder = QCoreApplication::applicationDirPath();
+    uploads = QDir(main_folder).filePath("Cloud/uploads");
+
+
+
     //_____________Scaling for Laptop___________________
 
     QSize screen = QGuiApplication::primaryScreen()->size();
@@ -233,6 +241,62 @@ MainWindow::MainWindow(QWidget *parent)
     this->setFixedSize(this->size());
 
     nodeProcess = new QProcess(this);
+    serverReadinessTimer = new QTimer(this);
+    serverReadinessTimer->setInterval(100);
+    readinessChecks = 0;
+    shutdownRequested = false;
+
+    connect(nodeProcess, &QProcess::started, this, [this]() {
+        qDebug() << "Bundled Node started:" << nodeProcess->program()
+                 << nodeProcess->arguments()
+                 << "working directory:" << nodeProcess->workingDirectory();
+        readinessChecks = 0;
+        serverReadinessTimer->start();
+    });
+
+    connect(nodeProcess, &QProcess::errorOccurred, this,
+            [this](QProcess::ProcessError error) {
+                qDebug() << "Node process error:" << error
+                         << nodeProcess->errorString()
+                         << "program:" << nodeProcess->program()
+                         << "working directory:" << nodeProcess->workingDirectory();
+                serverReadinessTimer->stop();
+                setCloudInactive();
+            });
+
+    connect(nodeProcess, &QProcess::readyReadStandardOutput, this, [this]() {
+        const QByteArray output = nodeProcess->readAllStandardOutput();
+        if (!output.isEmpty())
+            qDebug().noquote() << "Node stdout:" << QString::fromLocal8Bit(output).trimmed();
+    });
+
+    connect(nodeProcess, &QProcess::readyReadStandardError, this, [this]() {
+        const QByteArray output = nodeProcess->readAllStandardError();
+        if (!output.isEmpty())
+            qDebug().noquote() << "Node stderr:" << QString::fromLocal8Bit(output).trimmed();
+    });
+
+    connect(nodeProcess, qOverload<int, QProcess::ExitStatus>(&QProcess::finished), this,
+            [this](int exitCode, QProcess::ExitStatus exitStatus) {
+                const QByteArray standardOutput = nodeProcess->readAllStandardOutput();
+                const QByteArray standardError = nodeProcess->readAllStandardError();
+                if (!standardOutput.isEmpty())
+                    qDebug().noquote() << "Node stdout before exit:" << QString::fromLocal8Bit(standardOutput).trimmed();
+                if (!standardError.isEmpty())
+                    qDebug().noquote() << "Node stderr before exit:" << QString::fromLocal8Bit(standardError).trimmed();
+
+                qDebug() << "Node process finished. Exit code:" << exitCode
+                         << "exit status:" << exitStatus
+                         << "shutdown requested:" << shutdownRequested;
+                if (!shutdownRequested)
+                    qDebug() << "Node stopped unexpectedly; the cloud server is inactive.";
+
+                shutdownRequested = false;
+                serverReadinessTimer->stop();
+                setCloudInactive();
+            });
+
+    connect(serverReadinessTimer, &QTimer::timeout, this, &MainWindow::checkServerReadiness);
 
     TableViewSet(uploads);
     TrayIconSet();
@@ -252,7 +316,68 @@ MainWindow::MainWindow(QWidget *parent)
 
 MainWindow::~MainWindow()
 {
+    serverReadinessTimer->stop();
+    if (nodeProcess->state() != QProcess::NotRunning) {
+        qDebug() << "Closing application: requesting Node shutdown.";
+        shutdownRequested = true;
+        nodeProcess->terminate();
+        if (!nodeProcess->waitForFinished(3000)) {
+            qDebug() << "Node did not exit gracefully while closing; killing process.";
+            nodeProcess->kill();
+            if (!nodeProcess->waitForFinished(3000))
+                qDebug() << "Node process did not exit after kill during application shutdown.";
+        }
+    }
     delete ui;
+}
+
+void MainWindow::setCloudInactive()
+{
+    ui->label_2->setText("Inactive");
+    ui->label_3->clear();
+    ui->label_4->setStyleSheet("border-image: url(:/files/GUI/red_ball.png) 0 0 0 0 stretch;");
+
+    QSignalBlocker blocker(ui->pushButton_26);
+    ui->pushButton_26->setChecked(false);
+}
+
+void MainWindow::checkServerReadiness()
+{
+    if (nodeProcess->state() != QProcess::Running) {
+        qDebug() << "Stopped waiting for server readiness because Node is no longer running.";
+        serverReadinessTimer->stop();
+        return;
+    }
+
+    const QString portFilePath = QDir(nodeProcess->workingDirectory()).filePath("PORT.txt");
+    QFile portFile(portFilePath);
+    if (portFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        bool isPortValid = false;
+        const int port = QString::fromUtf8(portFile.readLine().trimmed()).toInt(&isPortValid);
+        if (isPortValid && port >= 1 && port <= 65535) {
+            serverReadinessTimer->stop();
+            ui->label_3->setText(GetIP());
+            ui->label_2->setText("Active");
+            ui->label_4->setStyleSheet("border-image: url(:/files/GUI/green_ball.png) 0 0 0 0 stretch;");
+            qDebug() << "Cloud server is ready on port" << port;
+            return;
+        }
+    }
+
+    ++readinessChecks;
+    if (readinessChecks >= 150) {
+        qDebug() << "Node started, but PORT.txt did not contain a valid port after 15 seconds.";
+        serverReadinessTimer->stop();
+        shutdownRequested = true;
+        nodeProcess->terminate();
+        QTimer::singleShot(3000, this, [this]() {
+            if (shutdownRequested && nodeProcess->state() != QProcess::NotRunning) {
+                qDebug() << "Node did not exit after readiness timeout; killing process.";
+                nodeProcess->kill();
+            }
+        });
+        setCloudInactive();
+    }
 }
 
 void MainWindow::on_pushButton_6_clicked()
@@ -331,32 +456,66 @@ void MainWindow::on_pushButton_26_clicked(bool checked)
     if(checked)
     {
         QString path = QCoreApplication::applicationDirPath() + "/Cloud";
-        nodeProcess->setWorkingDirectory(path);
-
         QString nodePath = path + "/node.exe";
         QString serverPath = path + "/server.js";
 
+        if (nodeProcess->state() != QProcess::NotRunning) {
+            qDebug() << "Node is already running; ignoring duplicate cloud start request.";
+            return;
+        }
+
+        if (!QFileInfo::exists(nodePath)) {
+            qDebug() << "Cannot start cloud server: bundled Node executable is missing:" << nodePath;
+            setCloudInactive();
+            return;
+        }
+        if (!QFileInfo::exists(serverPath)) {
+            qDebug() << "Cannot start cloud server: server script is missing:" << serverPath;
+            setCloudInactive();
+            return;
+        }
+        if (!QDir(path).exists()) {
+            qDebug() << "Cannot start cloud server: Cloud working directory is missing:" << path;
+            setCloudInactive();
+            return;
+        }
+
+        const QString portFilePath = QDir(path).filePath("PORT.txt");
+        if (QFile::exists(portFilePath) && !QFile::remove(portFilePath)) {
+            qDebug() << "Cannot start cloud server: failed to remove stale PORT.txt:" << portFilePath;
+            setCloudInactive();
+            return;
+        }
+
         nodeProcess->setWorkingDirectory(path);
-
+        shutdownRequested = false;
+        readinessChecks = 0;
         nodeProcess->start(nodePath, QStringList() << serverPath);
-
-
-        ui->label_2->setText("Runing ...");
-        QTimer::singleShot(1000, this, [=]()
-        {
-            ui->label_3->setText(GetIP());
-            ui->label_2->setText("Active");
-            ui->label_4->setStyleSheet("border-image: url(:/files/GUI/green_ball.png) 0 0 0 0 stretch;");
-        });
+        ui->label_2->setText("Starting ...");
+        ui->label_3->clear();
+        ui->label_4->setStyleSheet("border-image: url(:/files/GUI/red_ball.png) 0 0 0 0 stretch;");
+        qDebug() << "Starting bundled Node:" << nodePath << "script:" << serverPath
+                 << "working directory:" << path;
 
     }
     else
     {
-        nodeProcess->kill();
+        serverReadinessTimer->stop();
+        if (nodeProcess->state() == QProcess::NotRunning) {
+            setCloudInactive();
+            return;
+        }
 
-        ui->label_2->setText("Inactive");
-        ui->label_3->setText("");
-        ui->label_4->setStyleSheet("border-image: url(:/files/GUI/red_ball.png) 0 0 0 0 stretch;");
+        qDebug() << "Requesting graceful Node shutdown.";
+        shutdownRequested = true;
+        ui->label_2->setText("Stopping ...");
+        nodeProcess->terminate();
+        QTimer::singleShot(3000, this, [this]() {
+            if (shutdownRequested && nodeProcess->state() != QProcess::NotRunning) {
+                qDebug() << "Node did not exit after graceful shutdown; killing process.";
+                nodeProcess->kill();
+            }
+        });
     }
 }
 

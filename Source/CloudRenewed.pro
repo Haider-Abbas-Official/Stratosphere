@@ -30,3 +30,15 @@ else: unix:!android: target.path = /opt/$${TARGET}/bin
 
 RESOURCES += \
     resource.qrc
+
+# Deploy the browser and server sources beside the desktop executable.
+CONFIG(debug, debug|release) {
+    cloudOutput = debug
+} else {
+    cloudOutput = release
+}
+cloudServer.files = $$PWD/Cloud/server.js $$PWD/Cloud/transfers.js $$PWD/Cloud/package.json $$PWD/Cloud/package-lock.json
+cloudServer.path = $$OUT_PWD/$$cloudOutput/Cloud
+cloudWeb.files = $$PWD/Cloud/public/index.html $$PWD/Cloud/public/new.css $$PWD/Cloud/public/transfers-ui.js $$PWD/Cloud/public/logo.svg $$PWD/Cloud/public/stratosphere-sky.jpg
+cloudWeb.path = $$OUT_PWD/$$cloudOutput/Cloud/public
+COPIES += cloudServer cloudWeb

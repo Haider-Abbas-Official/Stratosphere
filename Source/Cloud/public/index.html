@@ -1,75 +1,164 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 
 <head>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>My Cloud</title>
-    <link rel="icon" type="image/png" href="c1.png">
+    <meta charset="utf-8"><title>Stratosphere</title>
+    <link rel="icon" type="image/svg+xml" href="logo.svg">
+    <script>
+        (() => {
+            const systemTheme = matchMedia("(prefers-color-scheme: dark)");
+            const storageKey = "stratosphere:theme";
+            let theme;
+            try { theme = localStorage.getItem(storageKey); } catch {}
+            if (theme !== "light" && theme !== "dark") theme = null;
+
+            function applyTheme(value) {
+                document.documentElement.dataset.theme = value;
+                for (const button of document.querySelectorAll("[data-pick-theme]")) {
+                    button.setAttribute("aria-pressed", String(button.dataset.pickTheme === value));
+                }
+            }
+
+            applyTheme(theme || (systemTheme.matches ? "dark" : "light"));
+            systemTheme.addEventListener("change", ({ matches }) => {
+                if (!theme) applyTheme(matches ? "dark" : "light");
+            });
+            document.addEventListener("DOMContentLoaded", () => {
+                const appearance = document.getElementById("appearance");
+                applyTheme(document.documentElement.dataset.theme);
+                appearance.addEventListener("click", (event) => {
+                    const button = event.target.closest("[data-pick-theme]");
+                    if (!button) return;
+                    theme = button.dataset.pickTheme;
+                    applyTheme(theme);
+                    try { localStorage.setItem(storageKey, theme); } catch {}
+                });
+
+                const views = [...document.querySelectorAll("[data-view]")];
+                const links = [...document.querySelectorAll("[data-view-link]")];
+                function navigate(focus = false) {
+                    const name = location.hash.slice(1);
+                    const selected = views.find(view => view.id === name) || views[0];
+                    for (const view of views) view.hidden = view !== selected;
+                    for (const link of links) {
+                        if (link.hash === "#" + selected.id) link.setAttribute("aria-current", "page");
+                        else link.removeAttribute("aria-current");
+                    }
+                    if (focus) {
+                        selected.querySelector("h1").focus({ preventScroll: true });
+                        window.scrollTo(0, 0);
+                    }
+                }
+                navigate();
+                addEventListener("hashchange", () => navigate(true));
+            });
+        })();
+    </script>
     <link rel="stylesheet" href="new.css">
 </head>
 
 <body>
-    <video autoplay muted loop playsinline id="bg-video" disablePictureInPicture>
-        <source src="clouds.mp4" type="video/mp4">
-    </video>
-    
+    <div class="atmosphere" aria-hidden="true"></div>
     <header class="app-header">
         <div class="header-content">
-            <div class="header-branding">
-                <img src="logo.svg" class="app-logo" alt="Logo">
-                <h1 class="shimmer-title">Stratosphere</h1>
-            </div>
-            <div class="header-status-badge">
-                <span class="pulse-dot"></span>
-                Cloud Active
+            <a class="header-branding" href="#files">
+                <img src="logo.svg" class="app-logo" alt="">
+                <span>Stratosphere</span>
+            </a>
+            <div class="header-controls">
+                <div class="header-status-badge"><span class="status-dot"></span>Online</div>
+                <div id="appearance" class="appearance" role="group" aria-label="Color theme">
+                    <button type="button" data-pick-theme="light" aria-label="Light theme" aria-pressed="false">
+                        <span class="theme-icon sun-icon" aria-hidden="true">☼</span><span class="theme-label">Light</span>
+                    </button>
+                    <button type="button" data-pick-theme="dark" aria-label="Dark theme" aria-pressed="false">
+                        <span class="theme-icon moon-icon" aria-hidden="true"></span><span class="theme-label">Dark</span>
+                    </button>
+                </div>
             </div>
         </div>
     </header>
 
-    <main class="dashboard-wrapper">
-
-        <section class="upload-container standard-card">
-            <div class="upload-stack-layout">
-                <div class="picker-row">
-                    <input type="file" id="fileInput" multiple hidden>
-                    <label for="fileInput" class="TEST2">
-                        <img src="folder.png" height="30px" alt="Browse">
-                    </label>
-                    <span id="fileName" class="TEST3">No File Chosen</span>
+    <div class="shell">
+        <nav class="section-nav" aria-label="Sections">
+            <a href="#files" data-view-link aria-current="page"><span class="section-icon files-icon" aria-hidden="true"></span>Files</a>
+            <a href="#text" data-view-link><span class="section-icon text-icon" aria-hidden="true"></span>Text</a>
+            <a href="#pocket" data-view-link><span class="section-icon pocket-icon" aria-hidden="true"></span>Pocket</a>
+        </nav>
+        <main class="dashboard-wrapper">
+        <div id="files" class="view" data-view>
+            <header class="hero" aria-labelledby="shareTitle">
+                <div class="hero-art" aria-hidden="true"></div>
+                <div class="hero-copy">
+                    <h1 id="shareTitle" tabindex="-1">Share files</h1>
+                    <p>Send files to devices on your local network.</p>
                 </div>
+            </header>
 
-                <div class="action-row">
-                    <button id="uploadBtn" onclick="uploadFile()">
-                        <img src="up.png" height="30px" alt="Upload">
-                    </button>
-                    <div class="progress-wrapper">
-                        <progress id="progressBar" value="0" max="100"></progress>
-                        <span id="percent">0%</span>
-                    </div>
+            <section class="upload-card standard-card" aria-labelledby="uploadTitle">
+                <div class="upload-heading">
+                    <h2 id="uploadTitle">New upload</h2>
+                    <p>Up to 50 GB across 1,000 files</p>
                 </div>
+                <div class="share-actions">
+                    <input type="file" id="fileInput" multiple class="accessible-picker">
+                    <label for="fileInput" class="choose-files">Choose files</label>
+                    <span id="fileName">No files selected</span>
+                    <button id="uploadBtn" class="send-files" type="button">Upload</button>
+                </div>
+                <progress id="progressBar" value="0" max="100" aria-label="Upload progress"></progress>
+                <p id="transferStatus" class="transfer-status" role="status"></p>
+            </section>
+
+        <section class="standard-card library" aria-labelledby="libraryTitle">
+            <header class="library-heading">
+                <h2 id="libraryTitle">Shared files</h2>
+                <span id="fileCount"></span>
+            </header>
+            <div class="library-controls">
+                <label>Search<input type="search" id="fileSearch" placeholder="Search by filename"></label>
+                <label>Group by<select id="fileGroup"><option value="date">Upload date</option><option value="size">File size</option><option value="none">All files</option></select></label>
+                <label>Sort by<select id="fileOrder"><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="biggest">Largest first</option><option value="smallest">Smallest first</option><option value="name">Name A–Z</option></select></label>
             </div>
+            <div id="fileList">Loading files…</div>
         </section>
+        </div>
+        <div id="text" class="view" data-view hidden>
+            <header class="hero hero-compact">
+                <div class="hero-art" aria-hidden="true"></div>
+                <div class="hero-copy">
+                    <h1 id="textTitle" tabindex="-1">Text</h1>
+                    <p>Share plain text between devices.</p>
+                </div>
+            </header>
+            <section class="standard-card editor-card" aria-labelledby="textTitle">
+                <textarea id="fileContent" aria-labelledby="textTitle" spellcheck="false" placeholder="Write or paste plain text"></textarea>
+                <div class="editor-actions">
+                    <button class="action-save-btn" id="saveBtn">Save text</button>
+                    <div id="textSaved" class="status-msg" role="status"></div>
+                </div>
+            </section>
+        </div>
+        <div id="pocket" class="view" data-view hidden>
+            <header class="hero hero-compact">
+                <div class="hero-art" aria-hidden="true"></div>
+                <div class="hero-copy">
+                    <h1 id="pocketTitle" tabindex="-1">Pocket</h1>
+                    <p>Share formatted notes and images.</p>
+                </div>
+            </header>
+            <section class="standard-card editor-card" aria-labelledby="pocketTitle">
+                <div id="editor" role="textbox" aria-multiline="true" aria-labelledby="pocketTitle" contenteditable="true" data-placeholder="Paste formatted text or images"></div>
+                <div class="editor-actions">
+                    <button class="action-save-btn" id="saveBtn2">Save Pocket</button>
+                    <div id="pocketSaved" class="status-msg" role="status"></div>
+                </div>
+            </section>
+        </div>
 
-        <section class="TEST4 standard-card">
-            <h2>~ Files ~</h2>
-            <ul id="fileList"></ul>
-        </section>
-
-        <section class="TEST5 standard-card">
-            <h1>~ Text ~</h1>
-            <textarea id="fileContent" spellcheck="false" placeholder="Type plain text content here..."></textarea>
-            <button class="action-save-btn" id="saveBtn">SAVE CHANGES</button>
-            <div id="textSaved" class="status-msg"></div>
-        </section>
-
-        <section class="TEST5 standard-card">
-            <h1>~ Pocket ~</h1>
-            <div id="editor" contenteditable="true" placeholder="Drop rich data or write structural nodes here..."></div>
-            <button class="action-save-btn" id="saveBtn2">SAVE CHANGES</button>
-            <div id="pocketSaved" class="status-msg"></div>
-        </section>
-
-    </main>
+        </main>
+    </div>
 
     <script>
         // Synchronous file picker state display management
@@ -83,7 +172,7 @@
             } else if (count > 1) {
                 fileName.textContent = `${count} files selected`;
             } else {
-                fileName.textContent = "No File Chosen";
+                fileName.textContent = "No files selected";
             }
         });
 
@@ -109,8 +198,8 @@
         // Notification Message Status Engine
         function displayStatus(elementId, text, isSuccess) {
             const msgElement = document.getElementById(elementId);
-            msgElement.innerText = text;
-            msgElement.style.color = isSuccess ? "#00f2fe" : "#ef4444";
+            msgElement.textContent = text;
+            msgElement.classList.toggle("status-error", !isSuccess);
             msgElement.classList.add("show");
             
             setTimeout(() => {
@@ -165,66 +254,7 @@
             });
         });
 
-        // --- FILE STORAGE TRANSLATION PIPELINE ---
-        function uploadFile() {
-            const fileInput = document.getElementById("fileInput");
-            const progressBar = document.getElementById("progressBar");
-            const percentText = document.getElementById("percent");
-
-            if (!fileInput.files.length) {
-                alert("Choose a file");
-                return;
-            }
-
-            const formData = new FormData();
-            for (let i = 0; i < fileInput.files.length; i++) {
-                formData.append("files", fileInput.files[i]);
-            }
-
-            const xhr = new XMLHttpRequest();
-            xhr.open("POST", "/upload");
-
-            xhr.upload.onprogress = function (e) {
-                if (e.lengthComputable) {
-                    const percent = Math.round((e.loaded / e.total) * 100);
-                    progressBar.value = percent;
-                    percentText.innerText = percent + "%";
-                }
-            };
-
-            xhr.onload = function () {
-                if (xhr.status === 200) {
-                    progressBar.value = 100;
-                    percentText.innerText = "Done ✔";
-                    loadFiles();
-                } else {
-                    alert("Upload failed");
-                }
-            };
-
-            xhr.onerror = function () {
-                alert("Upload error");
-            };
-
-            progressBar.value = 0;
-            percentText.innerText = "0%";
-            xhr.send(formData);
-        }
-
-        async function loadFiles() {
-            const res = await fetch("/files");
-            const files = await res.json();
-            const list = document.getElementById("fileList");
-            list.innerHTML = "";
-
-            files.forEach(fileObj => {
-                const li = document.createElement("li");
-                li.innerHTML = `<a href="/download/${encodeURIComponent(fileObj.realName)}">${fileObj.displayName}</a>`;
-                list.appendChild(li);
-            });
-        }
-
-        loadFiles();
     </script>
+    <script src="transfers-ui.js" defer></script>
 </body>
 </html>

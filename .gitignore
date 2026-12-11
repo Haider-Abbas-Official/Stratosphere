@@ -1,0 +1,18 @@
+# Qt Creator and build outputs
+.qtcreator/
+*.pro.user*
+build/
+debug/
+release/
+*.o
+*.exe
+*.dll
+
+# Node dependencies and server-generated data
+node_modules/
+Source/Cloud/uploads/
+Source/Cloud/.transfers/
+Source/Cloud/PORT.txt
+Source/Cloud/Text.txt
+Source/Cloud/Pocket.html
+*.log
