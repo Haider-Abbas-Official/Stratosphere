@@ -117,6 +117,12 @@
                 <label>Group by<select id="fileGroup"><option value="date">Upload date</option><option value="size">File size</option><option value="none">All files</option></select></label>
                 <label>Sort by<select id="fileOrder"><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="biggest">Largest first</option><option value="smallest">Smallest first</option><option value="name">Name A–Z</option></select></label>
             </div>
+            <div class="library-selection">
+                <label><input id="selectShown" type="checkbox" disabled> Select shown</label>
+                <span id="selectedCount" aria-live="polite">0 selected</span>
+                <button id="downloadSelected" class="action-save-btn" type="button" disabled>Download selected</button>
+            </div>
+            <p id="downloadStatus" class="transfer-status" role="status"></p>
             <div id="fileList">Loading files…</div>
         </section>
         </div>

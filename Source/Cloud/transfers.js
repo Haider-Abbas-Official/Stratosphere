@@ -1,13 +1,18 @@
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const express = require("express");
+const archiver = require("archiver");
 const { randomUUID } = require("node:crypto");
+const { pipeline } = require("node:stream/promises");
 
 const maxBytes = 50_000_000_000;
 const maxFiles = 1000;
 const chunkBytes = 16 * 1024 * 1024;
 const expiryMs = 24 * 60 * 60 * 1000;
+const downloadExpiryMs = 2 * 60 * 1000;
+const maxDownloadTickets = 128;
 const uuidPattern = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+const pendingUpload = /^\d{13}-[0-9a-f]{8}-.*\.uploading$/;
 
 function error(status, message) {
     return Object.assign(new Error(message), { status });
@@ -46,12 +51,28 @@ function createTransfers(uploadFolder) {
     const active = new Set();
     const sessions = new Map();
     const opening = new Map();
+    const downloadTickets = new Map();
     const ready = fs.mkdir(temporary, { recursive: true });
     let publishQueue = Promise.resolve();
     let cleaning = false;
 
     const route = (handler) => (req, res, next) =>
         Promise.resolve().then(() => handler(req, res, next)).catch(next);
+
+    function downloadPath(name) {
+        if (typeof name !== "string" || !name || name.length > 255 || name === "." || name === ".." ||
+            /[/\\:\x00-\x1f]/.test(name) || pendingUpload.test(name)) {
+            throw error(404, "File not found.");
+        }
+        return path.join(uploadFolder, name);
+    }
+
+    async function downloadEntry(name) {
+        const file = downloadPath(name);
+        const stats = await fileStat(file);
+        if (!stats?.isFile()) throw error(404, "A selected file is no longer available. Refresh and try again.");
+        return { name, file, stats };
+    }
 
     function withLock(key, action) {
         if (active.has(key)) throw error(409, "This file already has a request in progress. Retry shortly.");
@@ -287,7 +308,7 @@ function createTransfers(uploadFolder) {
 
     router.get("/files", route(async (req, res) => {
         const entries = await fs.readdir(uploadFolder, { withFileTypes: true });
-        const list = entries.filter((entry) => entry.isFile() && !/^\d{13}-[0-9a-f]{8}-.*\.uploading$/.test(entry.name));
+        const list = entries.filter((entry) => entry.isFile() && !pendingUpload.test(entry.name));
         const files = await mapBounded(list, async ({ name }) => {
             const stat = await fileStat(path.join(uploadFolder, name));
             if (!stat?.isFile()) return null;
@@ -299,14 +320,52 @@ function createTransfers(uploadFolder) {
     }));
 
     router.get("/download/:name", route(async (req, res, next) => {
-        const name = req.params.name;
-        if (!name || name === "." || name === ".." || /[/\\:]/.test(name) ||
-            /^\d{13}-[0-9a-f]{8}-.*\.uploading$/.test(name)) {
-            throw error(404, "File not found.");
-        }
-        const file = path.join(uploadFolder, name);
-        if (!(await fileStat(file))?.isFile()) throw error(404, "File not found.");
+        const { name, file } = await downloadEntry(req.params.name);
         res.download(file, name, { dotfiles: "allow" }, (err) => { if (err) next(err); });
+    }));
+
+    router.post("/download-batch", express.json({ limit: "2mb" }), route(async (req, res) => {
+        const { files } = req.body || {};
+        if (!Array.isArray(files) || !files.length || files.length > maxFiles) {
+            throw error(400, "Select between 1 and 1,000 files.");
+        }
+        const names = [...new Set(files)];
+        await mapBounded(names, downloadEntry);
+        const now = Date.now();
+        for (const [id, ticket] of downloadTickets) {
+            if (ticket.expires <= now) downloadTickets.delete(id);
+        }
+        if (downloadTickets.size >= maxDownloadTickets) {
+            throw error(503, "Too many downloads are being prepared. Try again shortly.");
+        }
+        const id = randomUUID();
+        downloadTickets.set(id, { names, expires: now + downloadExpiryMs });
+        res.set("Cache-Control", "no-store").json({ url: `/download-batch/${id}` });
+    }));
+
+    router.head("/download-batch/:id", (req, res) => {
+        const ticket = downloadTickets.get(req.params.id);
+        if (!ticket || ticket.expires <= Date.now()) return res.sendStatus(404);
+        res.set("Cache-Control", "no-store").attachment("Stratosphere-files.zip").end();
+    });
+
+    router.get("/download-batch/:id", route(async (req, res) => {
+        const ticket = downloadTickets.get(req.params.id);
+        downloadTickets.delete(req.params.id);
+        if (!ticket || ticket.expires <= Date.now()) throw error(404, "Download expired. Select the files again.");
+        const entries = await mapBounded(ticket.names, downloadEntry);
+        const archive = archiver("zip", { store: true });
+        archive.on("warning", err => archive.destroy(err));
+        const abort = () => { if (!res.writableFinished) archive.abort(); };
+        res.once("close", abort);
+        res.set("Cache-Control", "no-store").attachment("Stratosphere-files.zip");
+        const streaming = pipeline(archive, res);
+        try {
+            for (const { file, name, stats } of entries) archive.file(file, { name, stats });
+            await Promise.all([archive.finalize(), streaming]);
+        } finally {
+            res.off("close", abort);
+        }
     }));
 
     router.use((err, req, res, next) => {
@@ -314,7 +373,7 @@ function createTransfers(uploadFolder) {
         const status = err.code === "ENOSPC" ? 507 : (err.status || 500);
         if (status >= 500) console.error(err.message);
         res.status(status).json({ error: status === 507 ? "The server ran out of disk space." :
-            status >= 500 ? "The server could not complete the transfer." : err.message });
+            status >= 500 && status !== 503 ? "The server could not complete the transfer." : err.message });
     });
 
     return router;

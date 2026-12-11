@@ -8,9 +8,16 @@ const transferStatus = document.getElementById("transferStatus");
 const search = document.getElementById("fileSearch");
 const group = document.getElementById("fileGroup");
 const order = document.getElementById("fileOrder");
+const selectShown = document.getElementById("selectShown");
+const selectedCount = document.getElementById("selectedCount");
+const downloadSelected = document.getElementById("downloadSelected");
+const downloadStatus = document.getElementById("downloadStatus");
 const queueName = "stratosphere:transfer";
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 let library = [];
+const selection = new Set();
+let visibleNames = [];
+let preparingDownload = false;
 
 async function request(url, options) {
     const response = await fetch(url, options);
@@ -52,6 +59,7 @@ function renderLibrary() {
         name: (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })
     };
     files.sort(comparators[order.value]);
+    visibleNames = files.map(file => file.name);
     document.getElementById("fileCount").textContent = `${files.length} of ${library.length} files`;
     const sections = new Map();
     for (const file of files) {
@@ -76,9 +84,15 @@ function renderLibrary() {
         section.append(title, list);
         for (const file of entries) {
             const row = document.createElement("li");
-            const name = document.createElement("span");
+            const name = document.createElement("label");
             name.className = "shared-name";
-            name.textContent = file.name;
+            const check = document.createElement("input");
+            check.type = "checkbox";
+            check.checked = selection.has(file.name);
+            check.dataset.file = file.name;
+            const filename = document.createElement("span");
+            filename.textContent = file.name;
+            name.append(check, filename);
             const date = document.createElement("time");
             date.className = "date-tag";
             date.dateTime = file.uploadedAt;
@@ -98,11 +112,47 @@ function renderLibrary() {
         output.append(section);
     }
     fileList.replaceChildren(output);
+    updateSelection();
 }
 
 async function loadFiles() {
     library = await request("/files");
+    const available = new Set(library.map(file => file.name));
+    for (const name of selection) if (!available.has(name)) selection.delete(name);
     renderLibrary();
+}
+
+function updateSelection() {
+    const count = visibleNames.filter(name => selection.has(name)).length;
+    selectShown.checked = visibleNames.length > 0 && count === visibleNames.length;
+    selectShown.indeterminate = count > 0 && count < visibleNames.length;
+    selectShown.disabled = !visibleNames.length;
+    selectedCount.textContent = `${selection.size} selected`;
+    downloadSelected.disabled = !selection.size || preparingDownload;
+}
+
+async function downloadBatch() {
+    const files = [...selection];
+    preparingDownload = true;
+    updateSelection();
+    downloadStatus.textContent = "Preparing ZIP…";
+    downloadStatus.classList.remove("transfer-error");
+    try {
+        const result = await request("/download-batch", json({ files }));
+        const link = document.createElement("a");
+        link.href = result.url;
+        link.download = "Stratosphere-files.zip";
+        document.body.append(link);
+        link.click();
+        link.remove();
+        downloadStatus.textContent = "ZIP download requested.";
+    } catch (error) {
+        downloadStatus.textContent = error.message;
+        downloadStatus.classList.add("transfer-error");
+    } finally {
+        preparingDownload = false;
+        updateSelection();
+    }
 }
 
 function setStatus(message, isError = false) {
@@ -225,5 +275,21 @@ async function uploadSelection() {
 search.addEventListener("input", renderLibrary);
 group.addEventListener("change", renderLibrary);
 order.addEventListener("change", renderLibrary);
+fileList.addEventListener("change", event => {
+    const { checked, dataset } = event.target;
+    if (!dataset.file) return;
+    if (checked) selection.add(dataset.file);
+    else selection.delete(dataset.file);
+    updateSelection();
+});
+selectShown.addEventListener("change", () => {
+    for (const checkbox of fileList.querySelectorAll("input[data-file]")) {
+        checkbox.checked = selectShown.checked;
+        if (checkbox.checked) selection.add(checkbox.dataset.file);
+        else selection.delete(checkbox.dataset.file);
+    }
+    updateSelection();
+});
+downloadSelected.addEventListener("click", downloadBatch);
 uploadButton.addEventListener("click", uploadSelection);
 loadFiles().catch(() => { fileList.textContent = "The file list is unavailable. Refresh to try again."; });

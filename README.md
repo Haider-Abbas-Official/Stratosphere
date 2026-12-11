@@ -20,6 +20,7 @@ Stratosphere turns a computer on your local network into a self-hosted file serv
 
 - **Self-hosted storage** · Manage files from a computer you control.
 - **Browser access** · Download files directly from the list, search and group files by date or size, and switch from the default Light theme to Dark whenever you like.
+- **Bulk downloads** · Check the files you want and select **Download selected** to save them in one ZIP.
 - **Pocket** · Paste formatted text or images, or use **Add image** if your phone’s browser doesn’t share clipboard images with the page. Select **Save Pocket** to share it.
 - **Resumable uploads** · Share up to 50 GB across 1,000 files per batch and resume interrupted transfers.
 - **Desktop host** · Use the Qt application to run the service, with a Node.js backend for browser requests.
