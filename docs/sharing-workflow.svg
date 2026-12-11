@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="246" viewBox="0 0 1120 246" role="img" aria-labelledby="title">
+<title id="title">Stratosphere workflow: Start the Windows host, open its LAN address, and share files</title>
+<defs><linearGradient id="bg" x2="100%" y2="100%"><stop stop-color="#102035"/><stop offset="1" stop-color="#0b1422"/></linearGradient><pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0v20" fill="none" stroke="#80b9f0" opacity=".11"/></pattern></defs>
+<rect x="1" y="1" width="1118" height="244" rx="22" fill="url(#bg)" stroke="#43617f"/>
+<rect x="21" y="9" width="1078" height="132" rx="14" fill="url(#grid)"/>
+<path d="M255 77h226m159 0h226" stroke="#659bcc" stroke-width="2" stroke-dasharray="5 8"/>
+<path d="M467 70l11 7-11 7m384-14 11 7-11 7" fill="none" stroke="#96ccfe" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<g transform="translate(175 0)">
+<circle cy="77" r="50" fill="#163556" stroke="#6499c3"/>
+<path d="M6 9h56v36H6z M21 55h26 M34 45v10 M6 38h56" transform="translate(-34 45)" fill="none" stroke="#a7d9ff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<text text-anchor="middle" y="172" fill="#edf6ff" font-family="Segoe UI,Arial,sans-serif" font-size="25" font-weight="650">Start the host</text>
+<text text-anchor="middle" y="201" fill="#b7cce2" font-family="Segoe UI,Arial,sans-serif" font-size="16">Open Stratosphere on Windows</text>
+</g>
+<g transform="translate(560 0)">
+<circle cy="77" r="50" fill="#163556" stroke="#6499c3"/>
+<path d="M8 17h52v32H8z M8 25h52 M14 21h1 M21 21h1 M27 37l6 5 10-10" transform="translate(-34 45)" fill="none" stroke="#a7d9ff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<text text-anchor="middle" y="172" fill="#edf6ff" font-family="Segoe UI,Arial,sans-serif" font-size="25" font-weight="650">Open the LAN address</text>
+<text text-anchor="middle" y="201" fill="#b7cce2" font-family="Segoe UI,Arial,sans-serif" font-size="16">Connect from a browser</text>
+</g>
+<g transform="translate(945 0)">
+<circle cy="77" r="50" fill="#163556" stroke="#6499c3"/>
+<path d="M10 20h20l6 5h22v26H10z M35 31v13 M30 39l5 5 5-5" transform="translate(-34 45)" fill="none" stroke="#a7d9ff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<text text-anchor="middle" y="172" fill="#edf6ff" font-family="Segoe UI,Arial,sans-serif" font-size="25" font-weight="650">Share files</text>
+<text text-anchor="middle" y="201" fill="#b7cce2" font-family="Segoe UI,Arial,sans-serif" font-size="16">Upload, browse, or download</text>
+</g>
+</svg>

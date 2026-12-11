@@ -4,11 +4,17 @@
 
 Stratosphere turns a computer on your local network into a self-hosted file server. Run the Qt desktop app on the host, then use a browser on another device to browse and transfer files.
 
+[**Download for Windows x64**](https://github.com/Haider-Abbas-Official/Stratosphere/releases/latest) · [Screenshots](#screenshots) · [Technology and source](#technology-and-source)
+
 ## Quick start
 
 1. Download **Stratosphere-Windows-x64.zip** from the [latest release](https://github.com/Haider-Abbas-Official/Stratosphere/releases/latest) and extract the archive.
 2. Start Stratosphere on the computer that will host the files.
 3. On a second device connected to the same local network, open the host IP address and port in a browser.
+
+## How sharing works
+
+![Start the Windows host, open its LAN address, and share files](docs/sharing-workflow.svg)
 
 ## Features
 
@@ -21,7 +27,7 @@ Stratosphere turns a computer on your local network into a self-hosted file serv
 
 ### Desktop dashboard
 
-![Stratosphere desktop dashboard](https://github.com/user-attachments/assets/f46f0469-0c77-4342-81a5-fcb6dffcf0e1)
+![Stratosphere v2.1.0 Windows dashboard with sample files](docs/screenshots/desktop.jpg)
 
 ### Browser interface in Dark and Light modes
 
