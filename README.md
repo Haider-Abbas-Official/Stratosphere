@@ -1,62 +1,33 @@
+![Stratosphere · Local networks](docs/project-banner.svg)
+
 # Stratosphere
 
-Modern self-hosted local cloud storage application built with **Qt**, **Node.js**, **JavaScript**, and **HTML/CSS**, enabling secure file sharing and management across devices connected to the same local network.
+Stratosphere turns a computer on your local network into a self-hosted file server. Run the Qt desktop app on the host, then use a browser on another device to browse and transfer files.
 
-<img width="1920" height="1080" alt="asd" src="https://github.com/user-attachments/assets/e8ac8f50-5679-4840-b960-26bdf7262a8c" />
+## Quick start
 
----
+1. Download the Windows package from the [latest release](https://github.com/Haider-Abbas-Official/Stratosphere/releases/latest) and extract the archive.
+2. Start Stratosphere on the computer that will host the files.
+3. On a second device connected to the same local network, open the host IP address and port in a browser.
 
-## ✨ Features
+## Features
 
-- ☁️ Self-hosted local cloud storage
-- 🌐 Browser-based file management interface
-- 📤 File upload and download
-- 📁 Browse and organize files from any connected device
-- 🖥️ Qt desktop server application
-- 📡 LAN-based access using the server's IP address and port
-- ⚡ Lightweight Node.js backend
+- **Self-hosted storage** · Manage files from a computer you control.
+- **Browser access** · Browse folders, organize files, and upload or download from another device.
+- **Desktop host** · Use the Qt application to run the service, with a Node.js backend for browser requests.
 
----
+## Screenshots
 
-## 🛠 Technologies
+### Desktop dashboard
 
-- C++
-- Qt Widgets
-- Node.js
-- JavaScript
-- HTML5
-- CSS3
+![Stratosphere desktop dashboard](https://github.com/user-attachments/assets/f46f0469-0c77-4342-81a5-fcb6dffcf0e1)
 
+### Browser interface
 
----
+![Stratosphere browser interface](https://github.com/user-attachments/assets/a5b06e9b-2258-4f0e-9cb9-133223ce1d77)
 
-## 📸 Screenshots
+## Technology and source
 
-### Main Dashboard
+The `Source/` folder contains the C++ and Qt Widgets desktop app, Node.js backend, and HTML, CSS, and JavaScript browser client.
 
-<img width="1127" height="752" alt="image" src="https://github.com/user-attachments/assets/f46f0469-0c77-4342-81a5-fcb6dffcf0e1" />
-
-### Browser Interface
-
-<img width="1919" height="1023" alt="image" src="https://github.com/user-attachments/assets/a5b06e9b-2258-4f0e-9cb9-133223ce1d77" />
-
-
----
-
-## 📂 Project Structure
-
-```text
-Source/
-├── Qt Desktop Application
-├── Node.js Backend
-├── HTML/CSS Frontend
-└── JavaScript Client
-```
-
----
-
-## 📥 Download
-
-Download the latest Windows version from the **Releases** section.
-
-GitHub: https://github.com/Haider-Abbas-Official
+Created by [Haider Abbas](https://github.com/Haider-Abbas-Official).

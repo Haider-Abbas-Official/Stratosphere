@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="320" viewBox="0 0 1180 320" role="img" aria-label="Stratosphere, Self-hosted file sharing  /  Desktop and browser">
+  <defs>
+    <pattern id="grid" width="26" height="26" patternUnits="userSpaceOnUse"><path d="M26 0H0v26" fill="none" stroke="#324150" stroke-opacity=".38"/></pattern>
+    <linearGradient id="base"><stop stop-color="#111922"/><stop offset="1" stop-color="#090e16"/></linearGradient>
+    <radialGradient id="glow"><stop stop-color="#75c3ff" stop-opacity=".19"/><stop offset="1" stop-color="#75c3ff" stop-opacity="0"/></radialGradient>
+    <clipPath id="frame"><rect x="10" y="10" width="1160" height="300" rx="24"/></clipPath>
+  </defs>
+  <g clip-path="url(#frame)">
+    <rect x="10" y="10" width="1160" height="300" fill="url(#base)"/>
+    <rect x="770" y="10" width="400" height="300" fill="url(#grid)"/>
+    <ellipse cx="970" cy="160" rx="196" ry="150" fill="url(#glow)"/>
+    <circle cx="970" cy="160" r="110" fill="none" stroke="#75c3ff" stroke-opacity=".24" stroke-dasharray="3 9"/>
+    <circle cx="970" cy="160" r="88" fill="none" stroke="#75c3ff" stroke-opacity=".19"/>
+    <path d="M803 160h44m245 0h44M970 26v23m0 222v23" stroke="#75c3ff" stroke-opacity=".58"/>
+    <path d="M434 111l42-72 42 72z M454 78h44 M444 95h64 M466 58h20" transform="translate(137 4) scale(1.75)" fill="none" stroke="#75c3ff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M58 66h36" stroke="#75c3ff" stroke-width="3"/>
+    <text x="108" y="72" fill="#75c3ff" font-family="Consolas,monospace" font-size="18" letter-spacing="2.3">02 / LOCAL NETWORKS</text>
+    <text x="54" y="179" fill="#f0f3f7" font-family="Georgia,serif" font-style="italic" font-weight="700" font-size="81">Stratosphere</text>
+    <text x="60" y="230" fill="#acbac8" font-family="Consolas,monospace" font-size="20">Self-hosted file sharing  /  Desktop and browser</text>
+    <path d="M59 267h660" stroke="#394958" stroke-width="1"/>
+    <circle cx="60" cy="267" r="3" fill="#75c3ff"/>
+  </g>
+  <rect x="10.5" y="10.5" width="1159" height="299" rx="24" fill="none" stroke="#3b4959"/>
+</svg>
